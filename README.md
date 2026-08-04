@@ -118,6 +118,17 @@ Moon phase, illuminated fraction (0–1) and moon zodiac sign for 12:00 UT of th
 curl -s "http://localhost:8000/v1/moon?date=2000-01-21"
 ```
 
+### `GET /v1/sky-events?start=YYYY-MM-DD&days=N`
+
+Real-sky facts for a run of days (max 366): geocentric Moon distance in kilometres for
+12:00 UT of each day, plus every solar and lunar eclipse whose maximum falls inside the
+range — kind, type (total / annular / partial / hybrid; total / partial / penumbral),
+UTC civil date and instant of the maximum, and the eclipse magnitude.
+
+```bash
+curl -s "http://localhost:8000/v1/sky-events?start=2026-08-01&days=31"
+```
+
 ## Running
 
 ### With uv

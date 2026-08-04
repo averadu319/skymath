@@ -83,3 +83,59 @@ def test_illumination_formula_bounds():
     for e in (0.0, 90.0, 180.0, 270.0):
         illum = (1.0 - math.cos(math.radians(e))) / 2.0
         assert 0.0 <= illum <= 1.0
+
+
+def _year_span(year: int) -> tuple[float, float]:
+    return (
+        ephemeris.julian_ut_noon(f"{year}-01-01") - 0.5,
+        ephemeris.julian_ut_noon(f"{year}-12-31") + 0.5,
+    )
+
+
+def test_solar_eclipses_2026_reference():
+    # 2026 has exactly two solar eclipses: annular on Feb 17 and total on Aug 12
+    # (maximum ~17:46 UT, magnitude ~1.04) — canonical published values.
+    eclipses = ephemeris.solar_eclipses(*_year_span(2026))
+    assert [(e["date"], e["type"]) for e in eclipses] == [
+        ("2026-02-17", "annular"),
+        ("2026-08-12", "total"),
+    ]
+    total = eclipses[1]
+    assert total["max_utc"].startswith("2026-08-12T17:4")
+    assert 1.0 < total["magnitude"] < 1.1
+    annular = eclipses[0]
+    assert 0.9 < annular["magnitude"] < 1.0
+
+
+def test_lunar_eclipses_2026_reference():
+    # 2026 has exactly two lunar eclipses: total on Mar 3 and partial on Aug 28.
+    eclipses = ephemeris.lunar_eclipses(*_year_span(2026))
+    assert [(e["date"], e["type"]) for e in eclipses] == [
+        ("2026-03-03", "total"),
+        ("2026-08-28", "partial"),
+    ]
+    assert eclipses[0]["magnitude"] > 1.0  # total: Moon fully inside the umbra
+    assert 0.0 < eclipses[1]["magnitude"] < 1.0
+
+
+def test_eclipse_search_is_deterministic_and_bounded():
+    span = _year_span(2026)
+    assert ephemeris.solar_eclipses(*span) == ephemeris.solar_eclipses(*span)
+    # A quiet window contains no eclipses at all.
+    quiet = (
+        ephemeris.julian_ut_noon("2026-04-01") - 0.5,
+        ephemeris.julian_ut_noon("2026-04-30") + 0.5,
+    )
+    assert ephemeris.solar_eclipses(*quiet) == []
+    assert ephemeris.lunar_eclipses(*quiet) == []
+
+
+def test_moon_distance_stays_in_physical_range():
+    # Perigee ~356.5k km, apogee ~406.7k km; every day of a synodic month must fall inside.
+    distances = [
+        ephemeris.moon_distance_km(ephemeris.julian_ut_noon(f"2026-08-{day:02d}"))
+        for day in range(1, 31)
+    ]
+    assert min(distances) > 350_000.0
+    assert max(distances) < 410_000.0
+    assert distances == [round(d, 1) for d in distances]

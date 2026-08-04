@@ -11,6 +11,7 @@ from .models import (
     ChartResponse,
     Engine,
     MoonResponse,
+    SkyEventsResponse,
     SynastryResponse,
     TransitDay,
     TransitResponse,
@@ -103,3 +104,37 @@ def build_moon(day: str) -> MoonResponse:
     jd = ephemeris.julian_ut_noon(day)
     data = ephemeris.moon_phase(jd)
     return MoonResponse(engine=_engine(), date=day, **data)
+
+
+def build_sky_events(start: str, days: int) -> SkyEventsResponse:
+    if days < 1:
+        raise ValueError("days must be at least 1")
+    if days > _MAX_RANGE_DAYS:
+        raise ValueError(f"date range too large; max {_MAX_RANGE_DAYS} days")
+
+    first = date_cls.fromisoformat(start)
+    dates = [(first + timedelta(days=i)).isoformat() for i in range(days)]
+
+    day_entries = [
+        {
+            "date": day,
+            "moon_distance_km": ephemeris.moon_distance_km(ephemeris.julian_ut_noon(day)),
+        }
+        for day in dates
+    ]
+
+    # The eclipse search covers the range's civil span in full: from 00:00 UT of the first
+    # day to 24:00 UT of the last (noon JD ± half a day).
+    jd_start = ephemeris.julian_ut_noon(dates[0]) - 0.5
+    jd_end = ephemeris.julian_ut_noon(dates[-1]) + 0.5
+    eclipses = ephemeris.solar_eclipses(jd_start, jd_end) + ephemeris.lunar_eclipses(
+        jd_start, jd_end
+    )
+    eclipses.sort(key=lambda e: e["max_utc"])
+
+    return SkyEventsResponse(
+        engine=_engine(),
+        start=start,
+        days=day_entries,
+        eclipses=eclipses,
+    )

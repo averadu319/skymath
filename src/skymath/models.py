@@ -186,5 +186,36 @@ class MoonResponse(BaseModel):
     longitude: float
 
 
+class SkyDay(BaseModel):
+    date: str
+    moon_distance_km: float = Field(..., description="Geocentric Moon distance, kilometres")
+
+
+class EclipseEvent(BaseModel):
+    kind: str = Field(..., description="'solar' or 'lunar'")
+    type: str = Field(
+        ...,
+        description=(
+            "Solar: total | annular | partial | hybrid. Lunar: total | partial | penumbral."
+        ),
+    )
+    date: str = Field(..., description="UTC civil date of the eclipse maximum")
+    max_utc: str = Field(..., description="Instant of maximum eclipse, ISO-8601 UTC, minute")
+    magnitude: float = Field(
+        ...,
+        description=(
+            "Solar: fraction of the solar diameter covered at maximum. Lunar: umbral "
+            "magnitude (penumbral magnitude for penumbral eclipses)."
+        ),
+    )
+
+
+class SkyEventsResponse(BaseModel):
+    engine: Engine
+    start: str
+    days: list[SkyDay]
+    eclipses: list[EclipseEvent]
+
+
 class HealthResponse(BaseModel):
     status: str

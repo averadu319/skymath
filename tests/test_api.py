@@ -169,3 +169,45 @@ async def test_moon_endpoint(client):
 async def test_chart_validation_rejects_junk(client, payload):
     r = await client.post("/v1/chart", json=payload)
     assert r.status_code == 422
+
+
+@pytest.mark.anyio
+async def test_sky_events_endpoint(client):
+    # August 2026 window: contains the Aug 12 total solar and Aug 28 partial lunar eclipse.
+    r = await client.get("/v1/sky-events", params={"start": "2026-08-01", "days": 31})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["engine"]["name"] == "skymath"
+    assert body["start"] == "2026-08-01"
+    assert len(body["days"]) == 31
+    assert body["days"][0]["date"] == "2026-08-01"
+    for day in body["days"]:
+        assert 350_000.0 < day["moon_distance_km"] < 410_000.0
+    assert [(e["kind"], e["date"], e["type"]) for e in body["eclipses"]] == [
+        ("solar", "2026-08-12", "total"),
+        ("lunar", "2026-08-28", "partial"),
+    ]
+
+
+@pytest.mark.anyio
+async def test_sky_events_quiet_range_has_no_eclipses(client):
+    r = await client.get("/v1/sky-events", params={"start": "2026-04-01", "days": 10})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["eclipses"] == []
+    assert len(body["days"]) == 10
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"start": "2026-08-01", "days": 0},
+        {"start": "2026-08-01", "days": 367},
+        {"start": "2026-13-01", "days": 5},
+        {"start": "01-08-2026", "days": 5},
+    ],
+)
+async def test_sky_events_validation_rejects_junk(client, params):
+    r = await client.get("/v1/sky-events", params=params)
+    assert r.status_code == 422

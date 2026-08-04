@@ -11,6 +11,7 @@ from .models import (
     ChartResponse,
     HealthResponse,
     MoonResponse,
+    SkyEventsResponse,
     SynastryRequest,
     SynastryResponse,
     TransitRequest,
@@ -19,6 +20,7 @@ from .models import (
 from .service import (
     build_chart,
     build_moon,
+    build_sky_events,
     build_synastry,
     build_transits,
 )
@@ -85,3 +87,16 @@ def get_moon(
     date: str = Query(..., pattern=r"^\d{4}-\d{2}-\d{2}$", examples=["2026-07-20"]),
 ) -> MoonResponse:
     return build_moon(date)
+
+
+@app.get(
+    "/v1/sky-events",
+    response_model=SkyEventsResponse,
+    tags=["moon"],
+    operation_id="get_sky_events",
+)
+def get_sky_events(
+    start: str = Query(..., pattern=r"^\d{4}-\d{2}-\d{2}$", examples=["2026-08-01"]),
+    days: int = Query(31, ge=1, examples=[31]),
+) -> SkyEventsResponse:
+    return build_sky_events(start, days)

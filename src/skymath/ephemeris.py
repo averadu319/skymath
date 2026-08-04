@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import math
 import os
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import swisseph as swe
@@ -290,6 +290,108 @@ def cross_aspects(
             if match:
                 out.append({key_a: a["name"], key_b: b["name"], **match})
     return out
+
+
+_AU_KM = 149_597_870.7
+
+# Solar eclipse type bits. ANNULAR_TOTAL (hybrid) is its own bit, listed first so the
+# rarest type is named before the common ones if an engine ever sets several bits.
+_SOLAR_ECLIPSE_TYPES: list[tuple[int, str]] = [
+    (swe.ECL_ANNULAR_TOTAL, "hybrid"),
+    (swe.ECL_TOTAL, "total"),
+    (swe.ECL_ANNULAR, "annular"),
+    (swe.ECL_PARTIAL, "partial"),
+]
+
+_LUNAR_ECLIPSE_TYPES: list[tuple[int, str]] = [
+    (swe.ECL_TOTAL, "total"),
+    (swe.ECL_PARTIAL, "partial"),
+    (swe.ECL_PENUMBRAL, "penumbral"),
+]
+
+
+def _jd_to_utc_minute(jd: float) -> tuple[str, str]:
+    """Convert a Julian Day (UT) to (civil date, ISO-8601 instant) rounded to the minute."""
+
+    year, month, day, hour = swe.revjul(jd, swe.GREG_CAL)
+    moment = datetime(year, month, day, tzinfo=_UTC) + timedelta(hours=hour, seconds=30)
+    date = moment.date().isoformat()
+    return date, f"{date}T{moment:%H:%M}:00Z"
+
+
+def _eclipse_type(retflag: int, table: list[tuple[int, str]]) -> str:
+    for bit, name in table:
+        if retflag & bit:
+            return name
+    # Not an input error (the app maps ValueError to 422): an engine anomaly is a 500.
+    raise RuntimeError(f"unrecognized eclipse type flags: {retflag}")
+
+
+def moon_distance_km(jd: float) -> float:
+    """Geocentric Moon distance in kilometres at ``jd``."""
+
+    values, _retflag = swe.calc_ut(jd, swe.MOON, _FLAGS)
+    return round(values[2] * _AU_KM, 1)
+
+
+def solar_eclipses(jd_start: float, jd_end: float) -> list[dict]:
+    """All solar eclipses whose maximum falls within ``[jd_start, jd_end]``.
+
+    Each entry: kind, type (total/annular/partial/hybrid), civil UTC date of the maximum,
+    the maximum instant rounded to the minute, and the eclipse magnitude at the point of
+    maximum (fraction of the solar diameter covered; > 1 for total eclipses).
+    """
+
+    out: list[dict] = []
+    jd = jd_start - 1e-6  # include an eclipse peaking exactly at the range start
+    while True:
+        retflag, tret = swe.sol_eclipse_when_glob(jd, _FLAGS, 0, False)
+        maximum = tret[0]
+        if maximum > jd_end:
+            return out
+        _where_flag, _geopos, attr = swe.sol_eclipse_where(maximum, _FLAGS)
+        date, max_utc = _jd_to_utc_minute(maximum)
+        out.append(
+            {
+                "kind": "solar",
+                "type": _eclipse_type(retflag, _SOLAR_ECLIPSE_TYPES),
+                "date": date,
+                "max_utc": max_utc,
+                "magnitude": round(attr[8], 4),
+            }
+        )
+        jd = maximum + 1.0
+
+
+def lunar_eclipses(jd_start: float, jd_end: float) -> list[dict]:
+    """All lunar eclipses whose maximum falls within ``[jd_start, jd_end]``.
+
+    Magnitude is the umbral magnitude, except for penumbral eclipses where the umbral
+    value is non-positive and the penumbral magnitude is reported instead. Lunar eclipse
+    magnitudes are location-independent; the geopos argument is a formality.
+    """
+
+    out: list[dict] = []
+    jd = jd_start - 1e-6
+    while True:
+        retflag, tret = swe.lun_eclipse_when(jd, _FLAGS, 0, False)
+        maximum = tret[0]
+        if maximum > jd_end:
+            return out
+        _how_flag, attr = swe.lun_eclipse_how(maximum, (0.0, 0.0, 0.0), _FLAGS)
+        kind = _eclipse_type(retflag, _LUNAR_ECLIPSE_TYPES)
+        magnitude = attr[1] if kind == "penumbral" else attr[0]
+        date, max_utc = _jd_to_utc_minute(maximum)
+        out.append(
+            {
+                "kind": "lunar",
+                "type": kind,
+                "date": date,
+                "max_utc": max_utc,
+                "magnitude": round(magnitude, 4),
+            }
+        )
+        jd = maximum + 1.0
 
 
 def moon_phase(jd: float) -> dict:
