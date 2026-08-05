@@ -311,12 +311,18 @@ _LUNAR_ECLIPSE_TYPES: list[tuple[int, str]] = [
 
 
 def _jd_to_utc_minute(jd: float) -> tuple[str, str]:
-    """Convert a Julian Day (UT) to (civil date, ISO-8601 instant) rounded to the minute."""
+    """Convert a Julian Day (UT) to (civil date, ISO-8601 instant rounded to the minute).
+
+    The civil date comes from the UNROUNDED moment: a maximum in the last seconds of a UTC
+    day must stay attributed to that day, or it would land outside the very search window
+    that found it (the rounded instant may then read 00:00 of the next day — accepted).
+    """
 
     year, month, day, hour = swe.revjul(jd, swe.GREG_CAL)
-    moment = datetime(year, month, day, tzinfo=_UTC) + timedelta(hours=hour, seconds=30)
+    moment = datetime(year, month, day, tzinfo=_UTC) + timedelta(hours=hour)
     date = moment.date().isoformat()
-    return date, f"{date}T{moment:%H:%M}:00Z"
+    rounded = moment + timedelta(seconds=30)
+    return date, f"{rounded:%Y-%m-%dT%H:%M}:00Z"
 
 
 def _eclipse_type(retflag: int, table: list[tuple[int, str]]) -> str:

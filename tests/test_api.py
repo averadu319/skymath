@@ -183,6 +183,15 @@ async def test_sky_events_endpoint(client):
     assert body["days"][0]["date"] == "2026-08-01"
     for day in body["days"]:
         assert 350_000.0 < day["moon_distance_km"] < 410_000.0
+        assert 0.0 <= day["illumination"] <= 1.0
+        assert day["phase"]
+        names = {b["name"] for b in day["bodies"]}
+        assert {"Sun", "Moon", "Venus", "Mars", "Jupiter", "Saturn"} <= names
+    # The per-day facts agree with the single-purpose endpoints (same instant, same math).
+    aug12 = body["days"][11]
+    moon_r = await client.get("/v1/moon", params={"date": "2026-08-12"})
+    assert aug12["phase"] == moon_r.json()["phase"]
+    assert aug12["illumination"] == moon_r.json()["illumination"]
     assert [(e["kind"], e["date"], e["type"]) for e in body["eclipses"]] == [
         ("solar", "2026-08-12", "total"),
         ("lunar", "2026-08-28", "partial"),

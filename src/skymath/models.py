@@ -186,9 +186,20 @@ class MoonResponse(BaseModel):
     longitude: float
 
 
+class SkyBody(BaseModel):
+    name: str
+    longitude: float = Field(..., description="Tropical ecliptic longitude in degrees")
+
+
 class SkyDay(BaseModel):
+    """One civil day's real-sky facts at 12:00 UT — everything a per-day caller needs in one
+    read: moon phase + illumination, geocentric Moon distance, and body longitudes."""
+
     date: str
     moon_distance_km: float = Field(..., description="Geocentric Moon distance, kilometres")
+    phase: str = Field(..., description="Moon phase name, e.g. 'Waxing Gibbous'")
+    illumination: float = Field(..., description="Lit fraction of the lunar disc, 0..1")
+    bodies: list[SkyBody] = Field(..., description="Classical body set at 12:00 UT")
 
 
 class EclipseEvent(BaseModel):

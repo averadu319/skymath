@@ -120,10 +120,11 @@ curl -s "http://localhost:8000/v1/moon?date=2000-01-21"
 
 ### `GET /v1/sky-events?start=YYYY-MM-DD&days=N`
 
-Real-sky facts for a run of days (max 366): geocentric Moon distance in kilometres for
-12:00 UT of each day, plus every solar and lunar eclipse whose maximum falls inside the
-range — kind, type (total / annular / partial / hybrid; total / partial / penumbral),
-UTC civil date and instant of the maximum, and the eclipse magnitude.
+Real-sky facts for a run of days (max 366), one read per day at 12:00 UT: moon phase and
+illuminated fraction, geocentric Moon distance in kilometres, classical-body longitudes,
+plus every solar and lunar eclipse whose maximum falls inside the range — kind, type
+(total / annular / partial / hybrid; total / partial / penumbral), UTC civil date and
+instant of the maximum, and the eclipse magnitude.
 
 ```bash
 curl -s "http://localhost:8000/v1/sky-events?start=2026-08-01&days=31"

@@ -115,13 +115,22 @@ def build_sky_events(start: str, days: int) -> SkyEventsResponse:
     first = date_cls.fromisoformat(start)
     dates = [(first + timedelta(days=i)).isoformat() for i in range(days)]
 
-    day_entries = [
-        {
-            "date": day,
-            "moon_distance_km": ephemeris.moon_distance_km(ephemeris.julian_ut_noon(day)),
-        }
-        for day in dates
-    ]
+    day_entries = []
+    for day in dates:
+        jd = ephemeris.julian_ut_noon(day)
+        moon = ephemeris.moon_phase(jd)
+        day_entries.append(
+            {
+                "date": day,
+                "moon_distance_km": ephemeris.moon_distance_km(jd),
+                "phase": moon["phase"],
+                "illumination": moon["illumination"],
+                "bodies": [
+                    {"name": body["name"], "longitude": body["longitude"]}
+                    for body in ephemeris.compute_planets(jd)
+                ],
+            }
+        )
 
     # The eclipse search covers the range's civil span in full: from 00:00 UT of the first
     # day to 24:00 UT of the last (noon JD ± half a day).
