@@ -139,3 +139,12 @@ def test_moon_distance_stays_in_physical_range():
     assert min(distances) > 350_000.0
     assert max(distances) < 410_000.0
     assert distances == [round(d, 1) for d in distances]
+
+
+def test_civil_date_survives_minute_rounding_at_midnight():
+    # A maximum in the last seconds of a UTC day must stay attributed to THAT day: the date
+    # comes from the unrounded moment, while the instant may round into the next midnight.
+    jd = ephemeris.julian_ut_noon("2026-08-12") + 0.5 - 10.0 / 86400.0  # 23:59:50 UT
+    date, max_utc = ephemeris._jd_to_utc_minute(jd)
+    assert date == "2026-08-12"
+    assert max_utc == "2026-08-13T00:00:00Z"
